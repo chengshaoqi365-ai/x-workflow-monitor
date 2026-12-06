@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 - 2026-12-07
+
+- Poll `/status/v2` every 10 seconds instead of 5 so the dashboard halves its background reads while a run is writing to the same database.
+
 ## 0.7.0 - 2026-12-06
 
 - Add an X follow report to the bottom of the dashboard. A separate macOS job reads both lists on Mondays at 09:00 and keeps the last complete report if an update fails.
