@@ -16,7 +16,7 @@
 ## 运行控制
 
 - **轮数**：1–10，默认 3；固定每轮 30 个 id
-- **本次新关注数量**：0–100，0 表示不限制，收在“运行设置”弹层
+- **本次新关注数量**：0–500，0 表示不限制，收在“运行设置”弹层
 - **开始运行**：真实执行 connect 流程
 - **dry-run**：只检查页面，不点击关注 / 点赞 / 回复，不写入运行历史
 - **停止**：终止正在运行的流程
@@ -25,6 +25,20 @@
 页面通过本机控制服务操作 connect 流程。服务管理的启动操作由 DSH Host 调用固定脚本，只启动 HTTP 服务。
 
 > 数据接口说明：页面优先读取 `GET /status/v2`、`/actions`、`/runs`、`/pending`（契约见 `docs/24-插件UI优化任务书.md` §4）。接口未上线时自动回退到 `GET /status` + `GET /control/status`，缺失字段显示“暂无 / 未接入”空态；回退模式下目标表会从运行日志推断可确认的信息。
+
+## 关注与粉丝周报
+
+看板底部显示最近一次成功统计的账号、时间、关注人数和粉丝人数。展开两份名单可查看 X 账号。任一名单获取失败时，面板会显示原因，并保留上一次完整名单。
+
+周报通过独立的 macOS `launchd` 任务更新。它使用 Mac 本地时间在每周一 09:00 运行，休眠错过时由 macOS 在唤醒后触发。任务通过 [X API](https://docs.x.com/x-api/users/get-following) 只读获取完整名单。[X API 按读取量计费](https://docs.x.com/x-api/getting-started/pricing)，配置凭据即允许定时读取。
+
+在插件目录用 Node.js 24 运行下面的命令，把 `YOUR_X_USERNAME` 换成你的 X 用户名。按提示粘贴 X 开发者应用的 Bearer Token（访问令牌）。终端隐藏输入，令牌存放在当前 macOS 用户的私有目录 `~/Library/Application Support/x-workflow-monitor/follow-report/`。配置命令会一并注册每周任务。
+
+```bash
+node scripts/follow-report.mjs configure YOUR_X_USERNAME
+```
+
+任务会在下一个周一统计。`node scripts/follow-report.mjs sync` 可立即执行一次，同样使用 X API 额度。要停用每周更新，在终端运行 `launchctl disable "gui/$(id -u)/local.x-workflow-monitor.follow-report"`，再用 `launchctl bootout "gui/$(id -u)/local.x-workflow-monitor.follow-report"` 卸载当前实例。
 
 ## 依赖服务
 

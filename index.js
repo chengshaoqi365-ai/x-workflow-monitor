@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { open, stat } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { readFollowReport } from './follow-report.js';
 
 export const inject = ['connection'];
 
@@ -77,6 +78,20 @@ async function startIfNeeded(service) {
 }
 
 export function apply(ctx) {
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: '/api/x-workflow-monitor/follow-report',
+    methods: ['GET'],
+    requestBody: 'buffered',
+    async fetch() {
+      const headers = { 'Cache-Control': 'no-store' };
+      try {
+        return Response.json({ ok: true, report: await readFollowReport() }, { headers });
+      } catch {
+        return Response.json({ ok: false }, { status: 500, headers });
+      }
+    },
+  }), 'x-workflow-monitor: read X follow report');
+
   const inFlight = new Map();
   const start = (id) => {
     if (!inFlight.has(id)) {

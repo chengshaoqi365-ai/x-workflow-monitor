@@ -12,6 +12,8 @@
   "files": [
     "index.js",
     "client.js",
+    "follow-report.js",
+    "scripts/follow-report.mjs",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
@@ -42,6 +44,6 @@
   },
   "scripts": {
     "validate": "node scripts/validate.mjs",
-    "test": "node --experimental-test-module-mocks --test scripts/test-service-start.mjs"
+    "test": "node --experimental-test-module-mocks --test scripts/test-*.mjs"
   }
 }

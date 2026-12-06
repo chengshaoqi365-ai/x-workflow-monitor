@@ -38,7 +38,9 @@ function setup(t, { running = [], busy, fail, launchDelay = 0 } = {}) {
     return Response.json({ ok: true, [service === 'status' ? 'workflow' : 'control']: {} });
   });
   let route;
-  apply({ effect: (register) => register(), connection: { fetch: { register: (value) => { route = value; } } } });
+  apply({ effect: (register) => register(), connection: { fetch: { register(value) {
+    if (value.path.endsWith('/services/start')) route = value;
+  } } } });
   assert.deepEqual(route?.methods, ['POST']);
   assert.equal(route.path, '/api/x-workflow-monitor/services/start');
   return {

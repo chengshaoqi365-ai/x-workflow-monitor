@@ -28,7 +28,7 @@ for (const lang of ['zh', 'en']) {
 const icon = path.join(root, 'icon.svg');
 if (!fs.existsSync(icon)) throw new Error('icon.svg missing');
 
-for (const file of ['client.js', 'index.js', 'scripts/validate.mjs']) {
+for (const file of ['client.js', 'index.js', 'follow-report.js', 'scripts/follow-report.mjs', 'scripts/validate.mjs']) {
   execFileSync(process.execPath, ['--check', path.join(root, file)], { stdio: 'pipe' });
 }
 

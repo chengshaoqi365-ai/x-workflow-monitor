@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Add an X follow report to the bottom of the dashboard. A separate macOS job reads both lists on Mondays at 09:00 and keeps the last complete report if an update fails.
+- Warn on completed runs with failed actions instead of presenting an unconditional green success.
+- Load all action and pending pages, keep target rows on the latest round, and prevent stale optional-endpoint responses from replacing newer data.
+- Keep full pending totals distinct from loaded rows, collapse the queue by default, and preserve each successful reply in the audit.
+- Accept per-run follow limits from 0 to 500 consistently, reject decimal inputs, and validate weekly-report credentials before installing the schedule.
+- Translate common error codes, distinguish skipped from unknown actions, and present refresh time and workflow age in readable units.
+
 ## 0.6.2
 
 - Move the X Workflow entry from the sidebar to the conversation toolbar, immediately before Pending changes. Keep a top-right entry available in blank conversations.

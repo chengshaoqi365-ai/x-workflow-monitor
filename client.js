@@ -1,6 +1,6 @@
 window.__ModuleLoader__.load({
   id: '@local/x-workflow-monitor',
-  factory(require) {
+  factory: function panelFactory(require) {
     const React = require('react');
     const ReactDOM = require('react-dom');
     const h = React.createElement;
@@ -16,6 +16,7 @@ window.__ModuleLoader__.load({
     const CONTROL_RUN_ENDPOINT = 'http://127.0.0.1:8788/control/run';
     const CONTROL_STOP_ENDPOINT = 'http://127.0.0.1:8788/control/stop';
     const SERVICE_START_ENDPOINT = 'api/x-workflow-monitor/services/start';
+    const FOLLOW_REPORT_ENDPOINT = 'api/x-workflow-monitor/follow-report';
     const PER_ROUND = 30;
     const CONTROL_POLL_MS = 2000;
     const STATUS_POLL_MS = 5000;
@@ -30,8 +31,14 @@ window.__ModuleLoader__.load({
       'panel.back': '返回会话',
       'page.title': 'X 自动化工作流',
       'page.loading': '正在连接状态服务…',
-      'page.updated': '状态更新时间 {time}',
-      'page.updatedAge': '状态更新时间 {time} · 数据延迟 {age} 秒',
+      'page.updated': '页面刷新 {time}',
+      'page.updatedAge': '页面刷新 {time} · 上次业务活动 {age}前',
+      'duration.seconds': '{value}秒',
+      'duration.minutes': '{value}分钟',
+      'duration.hours': '{value}小时',
+      'duration.hoursMinutes': '{value}小时{minutes}分钟',
+      'duration.days': '{value}天',
+      'duration.daysHours': '{value}天{hours}小时',
       'page.offline': '状态服务未连接',
       'page.sourceV2': '数据源 /status/v2',
       'page.sourceLegacy': '兼容模式（/status）',
@@ -39,23 +46,24 @@ window.__ModuleLoader__.load({
 
       'status.running': '运行中',
       'status.completed': '已完成',
+      'status.completedWithFailures': '已完成，有 {count} 项失败',
       'status.stopped': '已停止',
       'status.failed': '失败',
       'status.idle': '未运行',
       'status.disconnected': '控制服务未连接',
 
-      'header.runningLine': '本次第 {index}/{total} 轮 · {checked}/{max} · 已运行 {elapsed} · {eta}',
-      'header.roundLine': '本次第 {index}/{total} 轮 · {checked}/{max} · 已运行 {elapsed}',
+      'header.runningLine': '本次第 {index}/{total} 轮 · 已运行 {elapsed} · {eta}',
+      'header.roundLine': '本次第 {index}/{total} 轮 · 已运行 {elapsed}',
       'header.eta': '预计剩余 {duration}',
       'header.etaPending': '预计时间计算中',
       'header.lastRun': '上次运行 {start}–{end} · 耗时 {duration}',
       'header.noRun': '还没有运行记录',
       'header.stopReason': '停止原因：{reason}',
-      'header.controlDown': '控制服务未连接，暂时不能开始或停止任务',
+      'header.controlDown': '控制服务未连接，可在服务管理中启动控制服务',
 
       'button.settings': '运行设置',
       'button.start': '开始运行',
-      'button.dryRun': 'dry-run',
+      'button.dryRun': '试运行',
       'button.stop': '停止',
       'button.starting': '启动中…',
       'button.stopping': '停止中…',
@@ -68,33 +76,48 @@ window.__ModuleLoader__.load({
       'button.download': '下载',
       'button.openSettings': '修改',
 
-      'error.controlUnavailable': '控制服务未启动，请在 x-desktop-auto 运行 bash scripts/start_control_server.sh',
+      'error.controlUnavailable': '控制服务未连接，请在服务管理中点击「启动控制服务」。',
+      'error.controlRequest': '控制请求未完成，请查看当前任务状态。',
       'services.title': '服务管理',
       'services.status': '状态服务',
       'services.control': '控制服务',
       'services.checking': '{service}检测中',
       'services.running': '{service}运行中',
-      'services.offline': '{service}未运行',
+      'services.offline': '{service}未连接',
       'services.start': '启动服务',
       'services.startStatus': '启动状态服务',
       'services.startControl': '启动控制服务',
       'services.failed': '服务启动失败：{detail}',
       'services.unreachable': '{service}已就绪，页面仍无法连接',
-      'error.alreadyRunning': '已有任务在运行',
+      'error.already_running': '已有任务在运行',
+      'error.not_running': '当前没有运行中的任务',
+      'error.not_owned': '该任务由此前的控制服务启动，当前服务只能查看其状态。',
+      'error.already_stopping': '停止操作已在进行中，任务状态会自动更新。',
+      'error.stop_timeout': '等待任务退出超时，请查看当前任务状态。',
+      'error.stop_failed': '停止信号发送或进程退出确认失败，请查看当前任务状态。',
+      'error.launch_failed': '任务进程启动失败。',
+      'error.connect_locked': '另一个任务正在使用 Chrome。',
+      'error.status_write_failed': '控制服务未能保存运行状态。',
+      'error.connect_lock_unavailable': '控制服务未能检查任务占用状态。',
+      'error.backend_revision_unavailable': '控制服务未能读取本次任务的源码版本。',
       'error.startFailed': '启动失败：{detail}',
       'error.stopFailed': '停止失败：{detail}',
-      'error.notRunning': '当前没有运行中的任务',
       'error.noClipboard': '浏览器不允许访问剪贴板',
 
-      'progress.checked': '{checked}/{max}',
+      'progress.round': '本轮检查 {progress}',
+      'progress.roundLabel': '本轮检查进度',
+      'progress.total': '本次累计 {progress}',
+      'progress.recordedTargets': '有动作记录的目标 {progress}',
+      'progress.legacy': '已检查 {progress}',
+      'progress.dryUnavailable': '预演进度未记录',
       'progress.percent': '{percent}%',
       'progress.current': '当前 @{handle}',
+      'progress.lastTarget': '最后目标 @{handle}',
       'progress.stage': '{stage}',
       'progress.waiting': '等待下一个目标',
       'progress.noTarget': '暂无当前目标',
       'progress.lastEvent': '最后事件',
       'progress.lastEventLine': '最后事件：{text}',
-      'progress.metric.checked': '已检查',
       'progress.metric.follow': '关注',
       'progress.metric.like': '点赞',
       'progress.metric.reply': '回复',
@@ -146,6 +169,7 @@ window.__ModuleLoader__.load({
       'pending.empty': '没有待处理项',
       'pending.unavailable': '待处理明细接口尚未接入（GET /pending）',
       'pending.countOnly': '待处理 {count} 项，明细接口尚未接入',
+      'pending.loaded': '当前载入 {loaded} 项；完整总数见上方摘要。',
       'pending.state.failed': '失败',
       'pending.state.never_attempted': '未尝试',
       'pending.attempts': '尝试 {count} 次',
@@ -158,7 +182,7 @@ window.__ModuleLoader__.load({
       'run.rounds': '计划轮数',
       'run.modeRounds': '{mode} · {rounds} 轮',
       'run.timeRange': '{start}–{end} · {duration}',
-      'run.checkedExit': '{checked}/{max} · 退出码 {code}',
+      'run.checkedExit': '{progress} · 退出码 {code}',
       'run.time': '时间',
       'run.started': '开始',
       'run.ended': '结束',
@@ -166,13 +190,17 @@ window.__ModuleLoader__.load({
       'run.checked': '已检查',
       'run.exitCode': '退出码',
       'run.stopReason': '停止原因',
+      'run.id': '运行 ID',
+      'run.backendRevision': '本次后端修订',
+      'run.panelRevision': '发起运行的面板修订',
+      'run.revisionMissing': '未记录',
       'run.runId': '运行 ID',
       'run.empty': '控制服务未连接，暂无运行信息',
       'run.notEnded': '进行中',
 
       'safety.title': '安全与节奏',
       'safety.browser': '浏览器',
-      'safety.clean': 'CLEAN',
+      'safety.clean': '检查通过',
       'safety.unchecked': '未检测',
       'safety.abnormal': '异常',
       'safety.alerts': '平台告警',
@@ -197,7 +225,7 @@ window.__ModuleLoader__.load({
       'history.col.start': '开始',
       'history.col.mode': '模式',
       'history.col.rounds': '轮数',
-      'history.col.checked': '检查',
+      'history.col.checked': '累计检查',
       'history.col.actions': '关注 / 点赞 / 回复',
       'history.col.failed': '失败',
       'history.col.result': '结果',
@@ -223,6 +251,29 @@ window.__ModuleLoader__.load({
       'logs.lines': '显示 {shown}/{total} 行',
       'logs.tailNote': '控制服务当前只保留最近 {count} 行日志；接口扩展后可保留 200 行以上。',
 
+      'follows.title': 'X 关注与粉丝周报',
+      'follows.schedule': '每周一 09:00（Mac 本地时间）',
+      'follows.loading': '正在读取周报…',
+      'follows.unavailable': '暂时无法读取本地周报',
+      'follows.unconfigured': '配置 X API 凭据后，定时任务将开始读取名单。',
+      'follows.setup': '查看设置步骤',
+      'follows.setupCommand': '在插件目录的终端运行以下命令，把 YOUR_X_USERNAME 换成你的 X 用户名。',
+      'follows.setupToken': '按提示输入 X 开发者应用的 Bearer Token。X API 按读取量计费。',
+      'follows.developerConsole': '打开 X 开发者控制台',
+      'follows.waiting': '@{account} 已配置，等待首次统计。',
+      'follows.asOf': '@{account} · 统计时间 {time}',
+      'follows.following': '我关注的人（{count}）',
+      'follows.followers': '关注我的人（{count}）',
+      'follows.empty': '名单为空',
+      'follows.more': '显示更多账号',
+      'follows.failed': '{time} 统计失败，{reason}',
+      'follows.error.auth': '请检查 X API 凭据或权限。',
+      'follows.error.billing': 'X API 余额不足或用量受限。',
+      'follows.error.account': 'X API 未找到该账号。',
+      'follows.error.rateLimit': 'X API 请求达到频率限制。',
+      'follows.error.invalidResponse': 'X API 返回的名单不完整。',
+      'follows.error.unavailable': '暂时无法从 X API 获取名单。',
+
       'settings.title': '运行设置',
       'settings.rounds': '轮数',
       'settings.roundsHint': '1–10 轮，默认 3 轮',
@@ -232,11 +283,11 @@ window.__ModuleLoader__.load({
       'settings.note': '开始运行会真实执行关注、点赞与回复；dry-run 只读取页面，不点击任何按钮，也不写入运行历史。',
       'settings.summary': '当前：{rounds} 轮 · 每轮 {perRound} 个 id · 新关注 {maxNewFollows}',
       'settings.invalidRounds': '轮数需为 1–10 的整数',
-      'settings.invalidFollows': '新关注数量需为 0–100 的整数',
+      'settings.invalidFollows': '新关注数量需为 0–500 的整数',
 
       'toast.started': '已启动真实运行',
       'toast.dryStarted': '已启动 dry-run',
-      'toast.stopped': '已发送停止请求',
+      'toast.stopped': '任务已停止',
       'toast.copied': '已复制 @{handle}',
 
       'event.checking': '检查 @{handle}',
@@ -247,8 +298,24 @@ window.__ModuleLoader__.load({
       'stop.followFailed': '关注失败：{detail}',
       'stop.likeFailed': '点赞失败：{detail}',
       'stop.replyFailed': '回复失败：{detail}',
-      'stop.failed': '运行失败：{detail}',
+      'stop.failed': '运行失败',
+      'stop.external_exit': '进程已退出，控制服务未取得退出结果',
+      'stop.launch_failed': '任务进程启动失败',
+      'stop.max_new_follows': '已达到本次新关注上限',
+      'stop.search_exhausted': '搜索结果已无新目标',
+      'stop.search_results_not_ready': '搜索结果未加载',
+      'stop.flow_error': '流程执行异常',
+      'stop.desktop_timeout': '桌面操作超时',
+      'stop.platform_blocked': 'X 返回平台限制提示',
+      'stop.chrome_check_failed': 'Chrome 进程检查未通过',
+      'stop.desktop_permissions': '辅助功能权限检查未通过',
+      'stop.run_already_active': '另一个任务正在使用 Chrome',
       'stop.userStopped': '已手动停止',
+      'stop.unexpected_page': '已离开搜索结果页',
+      'stop.reply_context_unknown': '回复对象未确认',
+      'stop.submit_unknown': '回复发送结果未确认',
+      'stop.follow_unconfirmed': '关注结果未确认',
+      'stop.dialog_open': '编辑框或对话框仍打开',
       'stop.roundsDone': '已完成计划轮数',
       'stop.completed': '已完成',
 
@@ -261,6 +328,10 @@ window.__ModuleLoader__.load({
       'err.timeout': '操作超时（timeout）',
       'err.not_found': '未找到目标（not_found）',
       'err.no_reply_button': '未找到回复入口（no_reply_button）',
+      'err.no_editor': '未找到回复编辑框',
+      'err.editor_click_failed': '回复编辑框点击未生效',
+      'err.text_delivery_unknown': '回复输入结果未确认',
+      'err.search_results_not_ready': '搜索结果未加载',
 
       'common.none': '—',
       'common.na': '暂无',
@@ -272,8 +343,14 @@ window.__ModuleLoader__.load({
       'panel.back': 'Back to conversation',
       'page.title': 'X automation workflow',
       'page.loading': 'Connecting to the status service…',
-      'page.updated': 'Status updated at {time}',
-      'page.updatedAge': 'Status updated at {time} · data age {age}s',
+      'page.updated': 'Page refreshed at {time}',
+      'page.updatedAge': 'Page refreshed at {time} · last workflow activity {age} ago',
+      'duration.seconds': '{value}s',
+      'duration.minutes': '{value}m',
+      'duration.hours': '{value}h',
+      'duration.hoursMinutes': '{value}h {minutes}m',
+      'duration.days': '{value}d',
+      'duration.daysHours': '{value}d {hours}h',
       'page.offline': 'Status service is not connected',
       'page.sourceV2': 'Source /status/v2',
       'page.sourceLegacy': 'Compatibility mode (/status)',
@@ -281,19 +358,20 @@ window.__ModuleLoader__.load({
 
       'status.running': 'Running',
       'status.completed': 'Completed',
+      'status.completedWithFailures': 'Completed with {count} failed action(s)',
       'status.stopped': 'Stopped',
       'status.failed': 'Failed',
       'status.idle': 'Idle',
       'status.disconnected': 'Control service offline',
 
-      'header.runningLine': 'Round {index}/{total} · {checked}/{max} · running {elapsed} · {eta}',
-      'header.roundLine': 'Round {index}/{total} · {checked}/{max} · ran {elapsed}',
+      'header.runningLine': 'Round {index}/{total} · running {elapsed} · {eta}',
+      'header.roundLine': 'Round {index}/{total} · ran {elapsed}',
       'header.eta': '{duration} remaining',
       'header.etaPending': 'estimating remaining time',
       'header.lastRun': 'Last run {start}–{end} · took {duration}',
       'header.noRun': 'No runs yet',
       'header.stopReason': 'Stop reason: {reason}',
-      'header.controlDown': 'Control service is offline; start and stop are unavailable',
+      'header.controlDown': 'Control service is offline. Start it under Service management.',
 
       'button.settings': 'Run settings',
       'button.start': 'Start run',
@@ -310,33 +388,48 @@ window.__ModuleLoader__.load({
       'button.download': 'Download',
       'button.openSettings': 'Change',
 
-      'error.controlUnavailable': 'Control service is not running. In x-desktop-auto run bash scripts/start_control_server.sh',
+      'error.controlUnavailable': 'The control service is offline. Select Start control service under Service management.',
+      'error.controlRequest': 'The control request did not complete. Check the current task status.',
       'services.title': 'Service management',
       'services.status': 'Status service',
       'services.control': 'Control service',
       'services.checking': 'Checking {service}',
       'services.running': '{service} running',
-      'services.offline': '{service} stopped',
+      'services.offline': '{service} disconnected',
       'services.start': 'Start services',
       'services.startStatus': 'Start status service',
       'services.startControl': 'Start control service',
       'services.failed': 'Service startup failed: {detail}',
       'services.unreachable': '{service} is ready, but this page cannot connect',
-      'error.alreadyRunning': 'A task is already running',
+      'error.already_running': 'A task is already running',
+      'error.not_running': 'There is no running task',
+      'error.not_owned': 'A previous controller started this task. The current controller can only show its status.',
+      'error.already_stopping': 'A stop is already in progress. The task status will update automatically.',
+      'error.stop_timeout': 'Timed out waiting for the task to exit. Check the current task status.',
+      'error.stop_failed': 'Sending the stop signal or confirming exit failed. Check the current task status.',
+      'error.launch_failed': 'The task process failed to start.',
+      'error.connect_locked': 'Another task is already using Chrome.',
+      'error.status_write_failed': 'The control service could not save the run status.',
+      'error.connect_lock_unavailable': 'The control service could not check whether another task is active.',
+      'error.backend_revision_unavailable': 'The control service could not identify the source version for this run.',
       'error.startFailed': 'Failed to start: {detail}',
       'error.stopFailed': 'Failed to stop: {detail}',
-      'error.notRunning': 'There is no running task',
       'error.noClipboard': 'The browser blocked clipboard access',
 
-      'progress.checked': '{checked}/{max}',
+      'progress.round': 'This round {progress}',
+      'progress.roundLabel': 'Checks this round',
+      'progress.total': 'This run {progress}',
+      'progress.recordedTargets': 'Targets with actions {progress}',
+      'progress.legacy': 'Checked {progress}',
+      'progress.dryUnavailable': 'Dry-run progress is not recorded',
       'progress.percent': '{percent}%',
       'progress.current': 'Current @{handle}',
+      'progress.lastTarget': 'Last target @{handle}',
       'progress.stage': '{stage}',
       'progress.waiting': 'Waiting for the next target',
       'progress.noTarget': 'No current target',
       'progress.lastEvent': 'Last event',
       'progress.lastEventLine': 'Last event: {text}',
-      'progress.metric.checked': 'Checked',
       'progress.metric.follow': 'Follow',
       'progress.metric.like': 'Like',
       'progress.metric.reply': 'Reply',
@@ -388,6 +481,7 @@ window.__ModuleLoader__.load({
       'pending.empty': 'Nothing pending',
       'pending.unavailable': 'Pending detail API is not connected yet (GET /pending)',
       'pending.countOnly': '{count} pending; detail API is not connected',
+      'pending.loaded': '{loaded} item(s) loaded; full totals are shown above.',
       'pending.state.failed': 'Failed',
       'pending.state.never_attempted': 'Not attempted',
       'pending.attempts': '{count} attempt(s)',
@@ -400,7 +494,7 @@ window.__ModuleLoader__.load({
       'run.rounds': 'Planned rounds',
       'run.modeRounds': '{mode} · {rounds} rounds',
       'run.timeRange': '{start}–{end} · {duration}',
-      'run.checkedExit': '{checked}/{max} · exit {code}',
+      'run.checkedExit': '{progress} · exit {code}',
       'run.time': 'Time',
       'run.started': 'Started',
       'run.ended': 'Ended',
@@ -408,13 +502,17 @@ window.__ModuleLoader__.load({
       'run.checked': 'Checked',
       'run.exitCode': 'Exit code',
       'run.stopReason': 'Stop reason',
+      'run.id': 'Run ID',
+      'run.backendRevision': 'Run backend revision',
+      'run.panelRevision': 'Starting panel revision',
+      'run.revisionMissing': 'Not recorded',
       'run.runId': 'Run ID',
       'run.empty': 'Control service is offline; no run information',
       'run.notEnded': 'running',
 
       'safety.title': 'Safety & pacing',
       'safety.browser': 'Browser',
-      'safety.clean': 'CLEAN',
+      'safety.clean': 'Check passed',
       'safety.unchecked': 'Not checked',
       'safety.abnormal': 'Abnormal',
       'safety.alerts': 'Platform alerts',
@@ -465,6 +563,29 @@ window.__ModuleLoader__.load({
       'logs.lines': 'Showing {shown}/{total} lines',
       'logs.tailNote': 'The control service keeps only the latest {count} lines; the API can expose 200+ lines later.',
 
+      'follows.title': 'Weekly X follow report',
+      'follows.schedule': 'Mondays at 09:00 (Mac local time)',
+      'follows.loading': 'Loading the follow report…',
+      'follows.unavailable': 'The local follow report is unavailable',
+      'follows.unconfigured': 'Set up your X API credentials to enable scheduled reads.',
+      'follows.setup': 'View setup steps',
+      'follows.setupCommand': 'In a terminal at the plugin directory, run this command with your X username in place of YOUR_X_USERNAME.',
+      'follows.setupToken': 'Enter your X developer app Bearer Token when prompted. The X API charges per resource read.',
+      'follows.developerConsole': 'Open the X Developer Console',
+      'follows.waiting': '@{account} is configured and waiting for the first report.',
+      'follows.asOf': '@{account} · Updated {time}',
+      'follows.following': 'Following ({count})',
+      'follows.followers': 'Followers ({count})',
+      'follows.empty': 'This list is empty',
+      'follows.more': 'Show more accounts',
+      'follows.failed': 'Update failed at {time}. {reason}',
+      'follows.error.auth': 'Check your X API credentials or permissions.',
+      'follows.error.billing': 'The X API has insufficient credits or a usage cap.',
+      'follows.error.account': 'The X API could not find this account.',
+      'follows.error.rateLimit': 'The X API rate limit was reached.',
+      'follows.error.invalidResponse': 'The X API returned an incomplete list.',
+      'follows.error.unavailable': 'The X API is temporarily unavailable.',
+
       'settings.title': 'Run settings',
       'settings.rounds': 'Rounds',
       'settings.roundsHint': '1–10 rounds, default 3',
@@ -474,11 +595,11 @@ window.__ModuleLoader__.load({
       'settings.note': 'Start run performs real follows, likes and replies; dry-run only reads pages without clicking and is not written to run history.',
       'settings.summary': 'Now: {rounds} rounds · {perRound} ids per round · new follows {maxNewFollows}',
       'settings.invalidRounds': 'Rounds must be an integer from 1 to 10',
-      'settings.invalidFollows': 'New follows must be an integer from 0 to 100',
+      'settings.invalidFollows': 'New follows must be an integer from 0 to 500',
 
       'toast.started': 'Live run started',
       'toast.dryStarted': 'dry-run started',
-      'toast.stopped': 'Stop requested',
+      'toast.stopped': 'Task stopped',
       'toast.copied': 'Copied @{handle}',
 
       'event.checking': 'Checking @{handle}',
@@ -489,8 +610,24 @@ window.__ModuleLoader__.load({
       'stop.followFailed': 'Follow failed: {detail}',
       'stop.likeFailed': 'Like failed: {detail}',
       'stop.replyFailed': 'Reply failed: {detail}',
-      'stop.failed': 'Run failed: {detail}',
+      'stop.failed': 'Run failed',
+      'stop.external_exit': 'The process exited and its exit result is unavailable',
+      'stop.launch_failed': 'The task process failed to start',
+      'stop.max_new_follows': 'Reached the new follow limit',
+      'stop.search_exhausted': 'No new targets left in the search results',
+      'stop.search_results_not_ready': 'Search results did not load',
+      'stop.flow_error': 'The workflow encountered an error',
+      'stop.desktop_timeout': 'A desktop operation timed out',
+      'stop.platform_blocked': 'X reported a platform restriction',
+      'stop.chrome_check_failed': 'The Chrome process check failed',
+      'stop.desktop_permissions': 'The accessibility permissions check failed',
+      'stop.run_already_active': 'Another task is already using Chrome',
       'stop.userStopped': 'Stopped by user',
+      'stop.unexpected_page': 'Left the search results',
+      'stop.reply_context_unknown': 'Reply target unconfirmed',
+      'stop.submit_unknown': 'Reply submission unconfirmed',
+      'stop.follow_unconfirmed': 'Follow unconfirmed',
+      'stop.dialog_open': 'An editor or dialog is still open',
       'stop.roundsDone': 'Planned rounds completed',
       'stop.completed': 'Completed',
 
@@ -503,6 +640,10 @@ window.__ModuleLoader__.load({
       'err.timeout': 'operation timed out (timeout)',
       'err.not_found': 'target not found (not_found)',
       'err.no_reply_button': 'reply entry not found (no_reply_button)',
+      'err.no_editor': 'Reply editor not found',
+      'err.editor_click_failed': 'The reply editor click did not take effect',
+      'err.text_delivery_unknown': 'Reply input was not confirmed',
+      'err.search_results_not_ready': 'Search results did not load',
 
       'common.none': '—',
       'common.na': 'N/A',
@@ -553,6 +694,23 @@ window.__ModuleLoader__.load({
 .xwm-card-title{font-size:14px;font-weight:650;color:${T.text};display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .xwm-card-sub{font-size:11px;font-weight:400;color:${T.muted}}
 .xwm-card-body{padding:14px 16px}
+.xwm-follow-report{margin-top:14px}
+.xwm-follow-report h2{margin:0}
+.xwm-follow-note{margin:0;color:${T.secondary};font-size:13px;line-height:1.55}
+.xwm-follow-note+.xwm-follow-note{margin-top:6px}
+.xwm-follow-error{color:${T.red}}
+.xwm-follow-setup{margin-top:10px;font-size:13px;color:${T.secondary}}
+.xwm-follow-setup summary{cursor:pointer;font-weight:600}
+.xwm-follow-setup p{margin:8px 0 0}
+.xwm-follow-setup code{display:block;padding:8px;margin-top:8px;border-radius:6px;background:${T.soft};font:12px ${T.mono};overflow-wrap:anywhere}
+.xwm-follow-setup a{color:${T.blue}}
+.xwm-follow-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:12px;align-items:start}
+.xwm-follow-list{border:1px solid ${T.border};border-radius:8px;font-size:13px}
+.xwm-follow-list summary{padding:9px 12px;cursor:pointer;font-weight:650}
+.xwm-follow-list ul{margin:0;padding:0;list-style:none}
+.xwm-follow-list li{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;padding:7px 12px;border-top:1px solid ${T.border};overflow-wrap:anywhere}
+.xwm-follow-list a{color:${T.blue}}
+.xwm-follow-list .xwm-follow-note,.xwm-follow-more{margin:0 12px 10px}
 .xwm-btn{appearance:none;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:600;line-height:1.35;font-family:inherit;cursor:pointer;white-space:nowrap;transition:filter .15s ease,background-color .15s ease}
 .xwm-btn:disabled{cursor:not-allowed;opacity:.45}
 .xwm-btn:not(:disabled):hover{filter:brightness(.95)}
@@ -589,7 +747,7 @@ window.__ModuleLoader__.load({
 .xwm-event-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .xwm-event-dot{width:6px;height:6px;border-radius:999px;background:${T.borderStrong};flex:none;transform:translateY(-1px)}
 .xwm-event-dot.is-error{background:${T.red}}
-.xwm-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:10px}
+.xwm-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
 .xwm-metric{padding:7px 9px;border:1px solid ${T.border};border-radius:9px;background:${T.soft};min-width:0}
 .xwm-metric-label{display:block;font-size:10px;color:${T.muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xwm-metric-value{display:block;font-size:15px;font-weight:650;color:${T.text};font-variant-numeric:tabular-nums;line-height:1.35;margin-top:1px}
@@ -717,6 +875,10 @@ window.__ModuleLoader__.load({
       return Number.isFinite(n) ? n : null;
     }
 
+    function formatProgress(checked, planned) {
+      return planned == null ? String(valueOr(checked)) : valueOr(checked) + '/' + planned;
+    }
+
     function parseTime(value) {
       if (!value) return null;
       const ms = Date.parse(String(value));
@@ -732,6 +894,26 @@ window.__ModuleLoader__.load({
       seconds -= minutes * 60;
       if (hours > 0) return hours + ':' + String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
       return minutes + ':' + String(seconds).padStart(2, '0');
+    }
+
+    function formatAge(totalSeconds, t) {
+      const seconds = numberOrNull(totalSeconds);
+      if (seconds == null) return '—';
+      const minutes = Math.floor(Math.max(0, seconds) / 60);
+      if (minutes < 1) return t('duration.seconds', { value: Math.max(0, Math.floor(seconds)) });
+      if (minutes < 60) return t('duration.minutes', { value: minutes });
+      const hours = Math.floor(minutes / 60);
+      const remainingMinutes = minutes % 60;
+      if (hours < 24) {
+        return remainingMinutes
+          ? t('duration.hoursMinutes', { value: hours, minutes: remainingMinutes })
+          : t('duration.hours', { value: hours });
+      }
+      const days = Math.floor(hours / 24);
+      const remainingHours = hours % 24;
+      return remainingHours
+        ? t('duration.daysHours', { value: days, hours: remainingHours })
+        : t('duration.days', { value: days });
     }
 
     function formatClock(value) {
@@ -764,13 +946,51 @@ window.__ModuleLoader__.load({
       return map[zone] || zone;
     }
 
-    function inferLegacyStatus(control) {
-      if (!control) return 'idle';
+    function inferControlStatus(control, detailStatus) {
       if (control.running) return 'running';
+      const reason = control.stop_reason;
+      if (['manual_stop', 'user_stopped', 'stopped', 'external_exit', 'search_exhausted', 'max_new_follows'].includes(reason)) return 'stopped';
+      if (['completed', 'rounds_done', 'rounds_completed'].includes(reason)) return 'completed';
+      if (reason) return 'failed';
+      if (['completed', 'stopped', 'failed'].includes(detailStatus)) return detailStatus;
       if (control.exit_code === 0) return 'completed';
-      if (control.exit_code === -15 || control.exit_code === -9 || control.exit_code === 143) return 'stopped';
+      if ([-15, -9, 143, 137].includes(control.exit_code)) return 'stopped';
       if (control.exit_code != null) return 'failed';
       return 'idle';
+    }
+
+    async function buildRunRequest(settings, dryRun) {
+      const body = {
+        rounds: settings.rounds,
+        max_checks: PER_ROUND,
+        max_new_follows: settings.maxNewFollows,
+        dry_run: dryRun,
+      };
+      // Hash the executing factory's UTF-8 source, independent of DSH batch wrappers and graph revisions.
+      try {
+        const source = Function.prototype.toString.call(panelFactory);
+        const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(source));
+        body.panel_revision = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+      } catch {
+        // The run API also accepts clients without Web Crypto.
+      }
+      return body;
+    }
+
+    function stageFromResult(result) {
+      if (result === 'round_start') return 'search';
+      if (['micro_break', 'round_done', 'paused'].includes(result)) return 'cooldown';
+      return /^(search|hover|follow|like|reply|cooldown)(?=:|$)/.exec(result)?.[1] || '';
+    }
+
+    function describeControlError(t, action, payload, statusCode) {
+      const code = payload?.message || payload?.error;
+      if (code) {
+        const key = 'error.' + code;
+        const label = t(key);
+        if (label && label !== key) return label;
+      }
+      return t(action === 'stop' ? 'error.stopFailed' : 'error.startFailed', { detail: code || ('HTTP ' + statusCode) });
     }
 
     function statusInfo(key, t) {
@@ -803,17 +1023,23 @@ window.__ModuleLoader__.load({
 
     function describeErrorCode(t, code) {
       if (!code) return '';
-      const key = 'err.' + String(code);
-      const text = t(key);
+      let key = 'err.' + String(code);
+      let text = t(key);
+      if (text !== key) return text;
+      key = 'stop.' + String(code);
+      text = t(key);
       return text === key ? String(code) : text;
     }
 
     function describeStopReason(t, raw, stop) {
-      if (stop) {
-        const key = 'stop.' + (stop.action === 'follow' ? 'followFailed' : stop.action === 'like' ? 'likeFailed' : 'replyFailed');
-        return t(key, { detail: describeErrorCode(t, stop.errorCode) || stop.raw });
+      if (raw === 'manual_stop' || raw === 'user_stopped') return t('stop.userStopped');
+      if (raw === 'rounds_done' || raw === 'rounds_completed') return t('stop.roundsDone');
+      if (raw === 'stopped') return t('status.stopped');
+      if (raw) {
+        const key = 'stop.' + raw;
+        const label = t(key);
+        if (label && label !== key) return label;
       }
-      if (!raw) return '';
       const match = /^(follow|like|reply)_failed:([^:]+)$/.exec(String(raw));
       if (match) {
         const key = match[1] === 'follow' ? 'stop.followFailed' : match[1] === 'like' ? 'stop.likeFailed' : 'stop.replyFailed';
@@ -822,12 +1048,15 @@ window.__ModuleLoader__.load({
       const simple = /^(follow|like|reply)_failed$/.exec(String(raw));
       if (simple) {
         const key = simple[1] === 'follow' ? 'stop.followFailed' : simple[1] === 'like' ? 'stop.likeFailed' : 'stop.replyFailed';
-        return t(key, { detail: '—' });
+        const detail = stop?.action === simple[1] && (describeErrorCode(t, stop.errorCode) || stop.raw);
+        return t(key, { detail: detail || '—' });
       }
-      if (raw === 'user_stopped') return t('stop.userStopped');
-      if (raw === 'rounds_done' || raw === 'rounds_completed') return t('stop.roundsDone');
-      if (raw === 'completed') return t('stop.completed');
-      return String(raw);
+      if (raw) return String(raw);
+      if (stop) {
+        const key = 'stop.' + (stop.action === 'follow' ? 'followFailed' : stop.action === 'like' ? 'likeFailed' : 'replyFailed');
+        return t(key, { detail: describeErrorCode(t, stop.errorCode) || stop.raw });
+      }
+      return '';
     }
 
     function describeLogLine(t, line) {
@@ -839,6 +1068,8 @@ window.__ModuleLoader__.load({
         return t(key, { detail: describeErrorCode(t, match[3]) || raw });
       }
       if (/^CLEAN:/.test(raw)) return t('event.chromeClean');
+      match = /^(关注|点赞|回复)(失败|跳过)：(.+)$/.exec(raw);
+      if (match) return `${match[1]}${match[2]}：${describeErrorCode(t, match[3])}`;
       match = /^\[(\d+)\/(\d+)\]\s+@([A-Za-z0-9_]+):/.exec(raw);
       if (match) return t('event.checking', { handle: match[3] });
       if (raw === '已停止，不重试。') return t('event.stoppedNoRetry');
@@ -896,10 +1127,11 @@ window.__ModuleLoader__.load({
       return { lines, rows, lastIndex, maxChecks, lastHandle, stop, lastLine };
     }
 
-    function rowsFromActions(items) {
+    function rowsFromActions(items, roundNo = null) {
       const rows = [];
       const indexByTarget = Object.create(null);
-      const list = Array.isArray(items) ? items.slice().sort((a, b) => {
+      const errorsByTarget = Object.create(null);
+      const list = Array.isArray(items) ? items.filter((item) => roundNo == null || item?.round_no === roundNo).slice().sort((a, b) => {
         const aid = Number(a && a.id);
         const bid = Number(b && b.id);
         if (Number.isFinite(aid) && Number.isFinite(bid)) return aid - bid;
@@ -927,14 +1159,20 @@ window.__ModuleLoader__.load({
             source: 'actions',
           };
           indexByTarget[key] = row;
+          errorsByTarget[key] = Object.create(null);
           rows.push(row);
         }
         const action = String(item.action || '');
         const status = String(item.status || '');
         if (action === 'follow' || action === 'like' || action === 'reply') {
-          if (status === 'ok' || status === 'skipped' || status === 'failed') row[action] = status;
-          if (status === 'failed' && !row.detail) row.detail = item.error_code || item.detail || '';
-          if (action === 'reply' && status === 'ok' && item.reply_text) row.replyText = String(item.reply_text);
+          if (status === 'ok' || status === 'skipped' || status === 'failed') {
+            row[action] = status;
+            if (status === 'failed') errorsByTarget[key][action] = item.error_code || item.detail || '';
+            else delete errorsByTarget[key][action];
+          }
+          if (action === 'reply') {
+            row.replyText = status === 'ok' && item.reply_text ? String(item.reply_text) : '';
+          }
         }
         if (!row.time && item.ts) row.time = item.ts;
         if (item.ts) row.time = item.ts;
@@ -942,7 +1180,10 @@ window.__ModuleLoader__.load({
         if (attempt != null && (row.attempt == null || attempt > row.attempt)) row.attempt = attempt;
       }
       for (const row of rows) {
-        if (row.follow === 'failed' || row.like === 'failed' || row.reply === 'failed') row.result = 'failed';
+        const key = row.handle.toLowerCase();
+        const failedAction = ['follow', 'like', 'reply'].find((action) => row[action] === 'failed');
+        row.detail = failedAction ? (errorsByTarget[key][failedAction] || '') : '';
+        if (failedAction) row.result = 'failed';
         else if (row.follow === 'ok' || row.like === 'ok' || row.reply === 'ok') row.result = 'ok';
         else if (row.follow === 'skipped' || row.like === 'skipped' || row.reply === 'skipped') row.result = 'skipped';
       }
@@ -961,18 +1202,18 @@ window.__ModuleLoader__.load({
         const id = ++requestId.current;
         refreshing.current = true;
         try {
-          const res = await fetch(STATUS_V2_ENDPOINT, { cache: 'no-store', signal: AbortSignal.timeout(2000) });
-          if (res.ok) {
-            const data = await res.json();
-            if (data && data.ok === true && data.run) {
-              if (id === requestId.current) setState({ loading: false, mode: 'v2', data, error: '' });
-              return true;
+          try {
+            const res = await fetch(STATUS_V2_ENDPOINT, { cache: 'no-store', signal: AbortSignal.timeout(2000) });
+            if (res.ok) {
+              const data = await res.json();
+              if (data && data.ok === true && data.run) {
+                if (id === requestId.current) setState({ loading: false, mode: 'v2', data, error: '' });
+                return true;
+              }
             }
+          } catch {
+            // /status/v2 is optional. Fall through to the legacy endpoint.
           }
-        } catch (err) {
-          // /status/v2 is optional; fall through to the legacy endpoint.
-        }
-        try {
           const res = await fetch(STATUS_ENDPOINT, { cache: 'no-store', signal: AbortSignal.timeout(2000) });
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const data = await res.json();
@@ -999,6 +1240,8 @@ window.__ModuleLoader__.load({
       const refreshing = useRef(false);
       const adopt = useCallback((control) => {
         if (!control) return;
+        requestId.current += 1;
+        refreshing.current = false;
         setState({ loading: false, connected: true, control });
       }, []);
       const refresh = useCallback(async (poll = false) => {
@@ -1027,28 +1270,62 @@ window.__ModuleLoader__.load({
       return { ...state, refresh, adopt };
     }
 
-    function useOptionalEndpoint(url, intervalMs, enabled) {
+    function useOptionalEndpoint(url, intervalMs, enabled, pagination) {
       const [state, setState] = useState({ loading: true, data: null, error: '' });
-      useEffect(() => {
-        let alive = true;
-        setState({ loading: enabled, data: null, error: '' });
-        if (!enabled) return;
-        const tick = async () => {
-          try {
-            const res = await fetch(url, { cache: 'no-store' });
+      const requestId = useRef(0);
+      const refreshing = useRef(false);
+      const pageParameter = pagination?.parameter || '';
+      const pageField = pagination?.field || '';
+      const refresh = useCallback(async (poll = false) => {
+        if (!enabled || (poll && refreshing.current)) return;
+        const id = ++requestId.current;
+        refreshing.current = true;
+        try {
+          let data = null;
+          let items = [];
+          let nextUrl = url;
+          const cursors = new Set();
+          for (let page = 0; page < 100; page += 1) {
+            const res = await fetch(nextUrl, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
             if (!res.ok) throw new Error('HTTP ' + res.status);
-            const data = await res.json();
-            if (!data || data.ok !== true) throw new Error('invalid response');
-            if (alive) setState({ loading: false, data, error: '' });
-          } catch (err) {
-            if (alive) setState({ loading: false, data: null, error: String(err) });
+            const payload = await res.json();
+            if (!payload || payload.ok !== true) throw new Error('invalid response');
+            if (!pageParameter) {
+              data = payload;
+              break;
+            }
+            if (!Array.isArray(payload.items)) throw new Error('invalid response');
+            if (page === 0) data = payload;
+            items = items.concat(payload.items);
+            const cursor = payload[pageField];
+            if (cursor == null || cursor === '') break;
+            const key = String(cursor);
+            if (cursors.has(key)) throw new Error('repeated pagination cursor');
+            cursors.add(key);
+            const next = new URL(url);
+            next.searchParams.set(pageParameter, key);
+            nextUrl = next.href;
+            if (page === 99) throw new Error('pagination limit exceeded');
           }
-        };
-        tick();
-        const timer = setInterval(tick, intervalMs || OPTIONAL_POLL_MS);
-        return () => { alive = false; clearInterval(timer); };
-      }, [url, intervalMs, enabled]);
-      return state;
+          if (id === requestId.current) {
+            setState({ loading: false, data: pageParameter && data ? { ...data, items } : data, error: '' });
+          }
+          return true;
+        } catch (err) {
+          if (id === requestId.current) setState({ loading: false, data: null, error: String(err) });
+          return false;
+        } finally {
+          if (id === requestId.current) refreshing.current = false;
+        }
+      }, [url, enabled, pageParameter, pageField]);
+      useEffect(() => {
+        setState({ loading: enabled, data: null, error: '' });
+        if (!enabled) return () => { requestId.current += 1; refreshing.current = false; };
+        void refresh(true);
+        const timer = setInterval(() => { void refresh(true); }, intervalMs || OPTIONAL_POLL_MS);
+        return () => { requestId.current += 1; refreshing.current = false; clearInterval(timer); };
+      }, [url, intervalMs, enabled, refresh]);
+      return { ...state, refresh };
     }
 
     function useNow(active) {
@@ -1071,38 +1348,57 @@ window.__ModuleLoader__.load({
       const payload = statusFeed.data;
       const legacy = mode !== 'v2';
       const workflow = payload && payload.workflow ? payload.workflow : {};
-      const connect = workflow.connect || {};
-      const log = parseRunLog(control && control.log_tail);
-      const v2run = !legacy && payload ? (payload.run || {}) : null;
-      const v2counts = !legacy && payload ? (payload.counts || {}) : null;
+      const v2Snapshot = !legacy ? payload?.run : null;
+      const controlRunId = controlConnected ? control?.run_id : '';
+      // A control transition can arrive before the next v2 poll. Keep its run details together.
+      const v2run = !controlRunId || controlRunId === v2Snapshot?.run_id ? v2Snapshot : null;
+      const runControl = !v2run?.run_id || control?.run_id === v2run.run_id ? control : null;
+      // A disconnected controller can still have confirmed that this same run ended.
+      const v2BehindControl = v2run?.run_id && v2run.status === 'running' && runControl?.running === false;
+      const currentControl = controlConnected || v2BehindControl ? runControl : null;
+      const runId = v2run?.run_id || runControl?.run_id || '';
+      const checkpoint = workflow.connect || {};
+      const connect = checkpoint.run_id && runId && checkpoint.run_id !== runId ? {} : checkpoint;
+      const log = parseRunLog(runControl?.log_tail);
+      const v2counts = v2run ? (payload.counts || {}) : null;
       const v2today = !legacy && payload ? (payload.today || {}) : null;
       const v2safety = !legacy && payload ? (payload.safety || {}) : null;
 
-      const status = !controlConnected
-        ? 'disconnected'
-        : legacy
-          ? inferLegacyStatus(control)
-          : (v2run && v2run.status ? v2run.status : 'idle');
-
-      const running = status === 'running';
-      const startedAt = v2run ? v2run.started_at : (control && control.started_at);
-      const endedAt = v2run ? v2run.ended_at : (control && control.ended_at);
+      const runStatus = currentControl ? inferControlStatus(currentControl, v2run?.status) : (v2run?.status || 'idle');
+      const status = controlConnected ? runStatus : 'disconnected';
+      const running = runStatus === 'running';
+      const startedAt = currentControl?.started_at || v2run?.started_at || runControl?.started_at;
+      const endedAt = running ? null : currentControl?.ended_at || v2run?.ended_at || runControl?.ended_at;
       const startMs = parseTime(startedAt);
       const endMs = parseTime(endedAt);
 
-      let elapsed = v2run && numberOrNull(v2run.elapsed_seconds) != null ? numberOrNull(v2run.elapsed_seconds) : null;
+      let elapsed = numberOrNull(v2run?.elapsed_seconds);
       if (running && startMs != null) elapsed = Math.max(0, Math.round((now - startMs) / 1000));
-      else if (elapsed == null && startMs != null && endMs != null) elapsed = Math.max(0, Math.round((endMs - startMs) / 1000));
+      else if ((elapsed == null || currentControl?.ended_at) && startMs != null && endMs != null) {
+        elapsed = Math.max(0, Math.round((endMs - startMs) / 1000));
+      }
 
-      const maxChecks = numberOrNull(v2run && v2run.max_checks) || numberOrNull(control && control.max_checks) || PER_ROUND;
-      const checked = v2run && numberOrNull(v2run.checked) != null
-        ? numberOrNull(v2run.checked)
-        : Math.max(numberOrNull(connect.checked) || 0, log.lastIndex || 0);
-      const roundsPlanned = v2run && numberOrNull(v2run.rounds_planned) != null
-        ? numberOrNull(v2run.rounds_planned)
-        : numberOrNull(control && control.rounds);
+      const rawMode = v2run?.mode || (runControl?.dry_run ? 'dry-run' : 'execute');
+      const runMode = ['dry-run', 'dry_run', 'dry'].includes(rawMode) ? 'dry-run' : 'execute';
+      const maxChecks = numberOrNull(v2run?.max_checks) || numberOrNull(runControl?.max_checks) || log.maxChecks || null;
+      const v2Checked = numberOrNull(v2run?.checked);
+      const totalChecked = numberOrNull(v2run?.total_checked);
+      const totalPlanned = numberOrNull(v2run?.total_planned);
+      // The status service has no stored dry-run counts and returns zero placeholders.
+      const dryProgressUnavailable = runMode === 'dry-run' && !!(runId || startedAt) && !(v2Checked > 0 || totalChecked > 0);
+      const checked = dryProgressUnavailable ? null : v2Checked ?? numberOrNull(connect.checked);
+      const roundIndex = numberOrNull(v2run?.round_index) ?? numberOrNull(connect.round_index);
+      const roundsPlanned = numberOrNull(v2run?.rounds_planned) ?? numberOrNull(runControl?.rounds);
+      const totalProgress = dryProgressUnavailable || (totalChecked == null && totalPlanned == null)
+        ? null : formatProgress(totalChecked, totalPlanned);
+      // Older v2 servers report targets with action records in checked.
+      const legacyTargets = !dryProgressUnavailable && v2Checked != null && totalProgress == null;
+      const roundMax = !legacyTargets && checked != null && maxChecks > 0 && checked <= maxChecks ? maxChecks : null;
+      let roundLabel = roundMax == null ? 'progress.legacy' : 'progress.round';
+      if (legacyTargets) roundLabel = 'progress.recordedTargets';
+      if (dryProgressUnavailable) roundLabel = 'progress.dryUnavailable';
 
-      let eta = v2run && numberOrNull(v2run.eta_seconds) != null ? numberOrNull(v2run.eta_seconds) : null;
+      let eta = running ? numberOrNull(v2run?.eta_seconds) : null;
       if (eta == null && legacy && running && checked > 0 && elapsed != null && maxChecks > checked) {
         eta = Math.round((elapsed / checked) * (maxChecks - checked));
       }
@@ -1138,23 +1434,27 @@ window.__ModuleLoader__.load({
         egress: '',
       };
 
-      const stopReasonRaw = v2run ? (v2run.stop_reason || '') : (log.stop ? log.stop.raw : '');
+      const stopReasonRaw = running ? '' : currentControl?.stop_reason || v2run?.stop_reason || '';
       const lastEvent = v2run && payload.last_event
         ? { text: payload.last_event.text || '', raw: '', level: payload.last_event.level || '', ts: payload.last_event.ts || '' }
         : { text: '', raw: log.lastLine || '', level: /error|失败|异常|traceback|stop/i.test(log.lastLine || '') ? 'error' : '', ts: '' };
 
       const currentTarget = v2run ? (v2run.current_target || '') : (connect.last_handle || log.lastHandle || '');
-      const stage = v2run ? (v2run.stage || '') : (running && log.lastIndex ? 'running' : '');
+      const stage = running ? stageFromResult(v2run?.last_result ?? connect.last_result)
+        || v2run?.stage || (legacy && log.lastIndex ? 'running' : '') : '';
 
-      const rawMode = v2run && v2run.mode ? String(v2run.mode) : (control && control.dry_run ? 'dry-run' : 'execute');
-      const runMode = rawMode === 'dry-run' || rawMode === 'dry_run' || rawMode === 'dry' ? 'dry-run' : 'execute';
-      const runId = v2run && v2run.run_id ? v2run.run_id : (control && control.run_id) || '';
-
-      const actionItems = actionsData && Array.isArray(actionsData.items) ? actionsData.items : null;
+      const returnedActions = actionsData && Array.isArray(actionsData.items) ? actionsData.items : null;
+      const actionItems = returnedActions && runId
+        ? returnedActions.filter((item) => item && (!item.run_id || item.run_id === runId))
+        : returnedActions;
+      const roundNumbers = actionItems
+        ? actionItems.map((item) => numberOrNull(item.round_no)).filter((value) => value != null)
+        : [];
+      const latestRoundNo = roundNumbers.length ? Math.max(...roundNumbers) : null;
       let rows = [];
       let rowSource = 'none';
       if (actionItems && actionItems.length) {
-        rows = rowsFromActions(actionItems);
+        rows = rowsFromActions(actionItems, latestRoundNo);
         rowSource = 'actions';
       } else if (actionItems) {
         rowSource = 'actions';
@@ -1167,9 +1467,20 @@ window.__ModuleLoader__.load({
         }
       }
 
-      const runs = runsData && Array.isArray(runsData.items)
-        ? runsData.items.filter((run) => !run || (run.mode !== 'dry-run' && run.mode !== 'dry_run'))
-        : null;
+      const replyAudit = actionItems ? actionItems
+        .filter((item) => item.action === 'reply' && item.status === 'ok' && item.reply_text)
+        .slice()
+        .sort((a, b) => (Number(b.id) - Number(a.id)) || (Date.parse(String(b.ts || '')) - Date.parse(String(a.ts || ''))))
+        .map((item) => ({
+          id: item.id, time: item.ts || '', handle: String(item.target || ''), text: String(item.reply_text), result: 'ok',
+        })) : null;
+
+      const runs = runsData && Array.isArray(runsData.items) ? runsData.items
+        .filter((run) => run && run.mode !== 'dry-run' && run.mode !== 'dry_run')
+        .map((run) => ({
+          ...run,
+          checkedProgress: formatProgress(numberOrNull(run.total_checked) ?? numberOrNull(run.checked), numberOrNull(run.total_planned)),
+        })) : null;
       const pendingItems = pendingData && Array.isArray(pendingData.items) ? pendingData.items : null;
       const pendingSummary = !legacy && payload && payload.pending &&
         (payload.pending.count != null || payload.pending.failed != null || payload.pending.never_attempted != null)
@@ -1187,15 +1498,20 @@ window.__ModuleLoader__.load({
         payload,
         account: (payload && payload.account) || '',
         status,
+        runStatus,
         running,
         startedAt,
         endedAt,
         elapsed,
         eta,
-        maxChecks,
         checked,
+        roundMax,
+        roundLabel,
+        dryProgressUnavailable,
+        roundProgress: formatProgress(checked, roundMax),
+        totalProgress,
         roundsPlanned,
-        roundIndex: v2run ? numberOrNull(v2run.round_index) : null,
+        roundIndex,
         currentTarget,
         stage,
         counts,
@@ -1205,9 +1521,12 @@ window.__ModuleLoader__.load({
         lastEvent,
         runMode,
         runId,
-        exitCode: control ? control.exit_code : null,
+        backendRevision: currentControl?.backend_revision || v2run?.backend_revision || '',
+        panelRevision: currentControl?.panel_revision || v2run?.panel_revision || '',
+        exitCode: runControl?.exit_code ?? null,
         rows,
         rowSource,
+        replyAudit,
         runs,
         runsAvailable: !!runsData,
         pendingItems,
@@ -1235,11 +1554,13 @@ window.__ModuleLoader__.load({
       }, children);
     }
 
-    function StatusPill({ status, t }) {
+    function StatusPill({ status, failures = 0, t }) {
+      const warning = status === 'completed' && failures > 0;
       const info = statusInfo(status, t);
-      return h('span', { className: classNames('xwm-pill', info.cls) },
-        h('span', { className: 'xwm-pill-dot', style: { background: statusColor(status) } }),
-        info.label
+      const color = warning ? T.orange : statusColor(status);
+      return h('span', { className: classNames('xwm-pill', warning ? 'xwm-pill-stopped' : info.cls) },
+        h('span', { className: 'xwm-pill-dot', style: { background: color } }),
+        warning ? t('status.completedWithFailures', { count: failures }) : info.label
       );
     }
 
@@ -1267,8 +1588,8 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ActionMark({ status }) {
-      const map = { ok: '✓', failed: '✗', skipped: '—', running: '…', unknown: '—' };
+    function ActionMark({ status, t }) {
+      const map = { ok: '✓', failed: '✗', skipped: t('table.result.skipped'), running: '…', unknown: '—' };
       return h('span', { className: 'xwm-action xwm-action-' + (status || 'unknown') }, map[status] || '—');
     }
 
@@ -1287,30 +1608,33 @@ window.__ModuleLoader__.load({
     // Progress (sticky)
     // ---------------------------------------------------------------------
     function ProgressPanel({ vm, t }) {
-      const percent = vm.maxChecks > 0 ? Math.min(100, Math.round((vm.checked / vm.maxChecks) * 100)) : 0;
-      const fillClass = vm.status === 'failed' ? ' is-failed' : vm.status === 'completed' ? ' is-done' : vm.status === 'stopped' ? ' is-stopped' : '';
+      const percent = vm.roundMax == null || vm.checked == null ? null : Math.min(100, Math.round((vm.checked / vm.roundMax) * 100));
+      const fillClass = vm.runStatus === 'failed' ? ' is-failed'
+        : vm.runStatus === 'completed' && vm.counts.failed > 0 ? ' is-stopped'
+          : vm.runStatus === 'completed' ? ' is-done' : vm.runStatus === 'stopped' ? ' is-stopped' : '';
       const stageKey = vm.stage ? 'stage.' + vm.stage : '';
       const stageText = stageKey && t(stageKey) !== stageKey ? t(stageKey) : '';
       const currentLabel = vm.currentTarget
-        ? t('progress.current', { handle: vm.currentTarget })
+        ? t(vm.running ? 'progress.current' : 'progress.lastTarget', { handle: vm.currentTarget })
         : (vm.running ? t('progress.waiting') : t('progress.noTarget'));
       const eventText = vm.lastEvent.text || describeLogLine(t, vm.lastEvent.raw) || '—';
       return h('div', { className: 'xwm-progress-card' },
         h('div', { className: 'xwm-progress-top' },
-          h('div', null,
-            h('span', { className: 'xwm-progress-numbers' }, t('progress.checked', { checked: vm.checked, max: vm.maxChecks })),
-            h('span', { className: 'xwm-progress-pct' }, t('progress.percent', { percent }))
+          h('div', { className: 'xwm-progress-line' },
+            h('span', { className: 'xwm-progress-numbers' }, t(vm.roundLabel, { progress: vm.roundProgress })),
+            percent != null ? h('span', { className: 'xwm-progress-pct' }, t('progress.percent', { percent })) : null,
+            vm.totalProgress != null ? h('span', { className: 'xwm-card-sub' }, t('progress.total', { progress: vm.totalProgress })) : null
           ),
           h('div', { className: 'xwm-progress-line' },
             h('strong', null, currentLabel),
             stageText ? h('span', { className: 'xwm-card-sub' }, '· ' + stageText) : null
           )
         ),
-        h('div', { className: 'xwm-progress-track', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': vm.maxChecks, 'aria-valuenow': vm.checked },
-          h('div', { className: 'xwm-progress-fill' + fillClass, style: { width: percent + '%' } })
-        ),
+        percent != null ? h('div', {
+          className: 'xwm-progress-track', role: 'progressbar', 'aria-label': t('progress.roundLabel'),
+          'aria-valuemin': 0, 'aria-valuemax': vm.roundMax, 'aria-valuenow': Math.min(vm.checked, vm.roundMax),
+        }, h('div', { className: 'xwm-progress-fill' + fillClass, style: { width: percent + '%' } })) : null,
         h('div', { className: 'xwm-metrics' },
-          h(MiniStat, { label: t('progress.metric.checked'), value: vm.checked + '/' + vm.maxChecks }),
           h(MiniStat, { label: t('progress.metric.follow'), value: vm.counts.followOk }),
           h(MiniStat, { label: t('progress.metric.like'), value: vm.counts.likeOk }),
           h(MiniStat, { label: t('progress.metric.reply'), value: vm.counts.replyOk }),
@@ -1397,9 +1721,9 @@ window.__ModuleLoader__.load({
                 },
                   h('span', { className: 'xwm-tcell xwm-index' }, '#' + row.index),
                   h('span', { className: 'xwm-tcell xwm-account-cell', title: '@' + row.handle }, '@' + row.handle),
-                  h('span', { className: 'xwm-tcell' }, h(ActionMark, { status: row.follow })),
-                  h('span', { className: 'xwm-tcell' }, h(ActionMark, { status: row.like })),
-                  h('span', { className: 'xwm-tcell' }, h(ActionMark, { status: row.reply })),
+                  h('span', { className: 'xwm-tcell' }, h(ActionMark, { t, status: row.follow })),
+                  h('span', { className: 'xwm-tcell' }, h(ActionMark, { t, status: row.like })),
+                  h('span', { className: 'xwm-tcell' }, h(ActionMark, { t, status: row.reply })),
                   h('span', { className: 'xwm-tcell' }, h(ResultLabel, { status: row.result, t })),
                   h('span', { className: 'xwm-tcell xwm-time xwm-col-time' }, row.time ? formatClock(row.time) : '—')
                 ),
@@ -1465,26 +1789,34 @@ window.__ModuleLoader__.load({
     // Right column cards
     // ---------------------------------------------------------------------
     function PendingCard({ vm, t, onCopy }) {
+      const [showAll, setShowAll] = useState(false);
       const items = vm.pendingItems || [];
       const summary = vm.pendingSummary;
       const failed = items.filter((item) => item.state === 'failed');
       const never = items.filter((item) => item.state === 'never_attempted');
+      const visibleFailed = showAll ? failed : failed.slice(0, 3);
+      const visibleNever = showAll ? never : never.slice(0, 3);
       const count = summary && summary.count != null ? summary.count : (vm.pendingAvailable ? items.length : null);
+      const failedCount = summary && summary.failed != null ? summary.failed : failed.length;
+      const neverCount = summary && summary.never_attempted != null ? summary.never_attempted : never.length;
       return h('div', { className: 'xwm-card' },
         h('div', { className: 'xwm-card-head' },
           h('div', { className: 'xwm-card-title' }, t('pending.title'),
             count != null ? h('span', { className: 'xwm-card-sub' }, String(count)) : null
           ),
-          summary && summary.failed != null ? h('span', { className: 'xwm-card-sub' }, t('pending.failed', { count: summary.failed })) : null
+          items.length > 6 ? h(Button, { variant: 'secondary', small: true, onClick: () => setShowAll(!showAll) },
+            t(showAll ? 'button.collapse' : 'button.viewAll')) : null
         ),
         h('div', { className: 'xwm-card-body' },
           !vm.pendingAvailable && !summary ? h('div', { className: 'xwm-empty', style: { padding: '12px 8px' } }, t('pending.unavailable')) : null,
           vm.pendingAvailable && !items.length ? h('div', { className: 'xwm-empty', style: { padding: '12px 8px' } }, t('pending.empty')) : null,
           summary && !vm.pendingAvailable && count !== 0 ? h('div', { className: 'xwm-empty', style: { padding: '12px 8px' } }, t('pending.countOnly', { count: count == null ? '—' : count })) : null,
           summary && !vm.pendingAvailable && count === 0 ? h('div', { className: 'xwm-empty', style: { padding: '12px 8px' } }, t('pending.empty')) : null,
+          count != null && items.length < count ? h('div', { className: 'xwm-card-sub', style: { marginBottom: 10 } },
+            t('pending.loaded', { loaded: items.length })) : null,
           failed.length ? h('div', null,
-            h('div', { className: 'xwm-subsection-title' }, t('pending.failed', { count: failed.length })),
-            failed.map((item, index) => h('div', { className: 'xwm-pending-item', key: 'f-' + index },
+            h('div', { className: 'xwm-subsection-title' }, t('pending.failed', { count: failedCount })),
+            visibleFailed.map((item, index) => h('div', { className: 'xwm-pending-item', key: 'f-' + index },
               h('div', { className: 'xwm-pending-main' },
                 h('div', { className: 'xwm-pending-handle' }, '@' + item.handle),
                 h('div', { className: 'xwm-pending-meta' },
@@ -1497,8 +1829,8 @@ window.__ModuleLoader__.load({
             ))
           ) : null,
           never.length ? h('div', { style: { marginTop: failed.length ? 10 : 0 } },
-            h('div', { className: 'xwm-subsection-title' }, t('pending.never', { count: never.length })),
-            never.map((item, index) => h('div', { className: 'xwm-pending-item', key: 'n-' + index },
+            h('div', { className: 'xwm-subsection-title' }, t('pending.never', { count: neverCount })),
+            visibleNever.map((item, index) => h('div', { className: 'xwm-pending-item', key: 'n-' + index },
               h('div', { className: 'xwm-pending-main' },
                 h('div', { className: 'xwm-pending-handle' }, '@' + item.handle),
                 h('div', { className: 'xwm-pending-meta' },
@@ -1522,8 +1854,14 @@ window.__ModuleLoader__.load({
         h('div', { className: 'xwm-card-body' },
           h(InfoRow, { label: t('run.mode'), value: t('run.modeRounds', { mode, rounds: vm.roundsPlanned == null ? '—' : vm.roundsPlanned }) }),
           h(InfoRow, { label: t('run.time'), value: t('run.timeRange', { start: formatClock(vm.startedAt), end: vm.running ? t('run.notEnded') : formatClock(vm.endedAt), duration: formatDuration(vm.elapsed) }) }),
-          h(InfoRow, { label: t('run.checked'), value: t('run.checkedExit', { checked: vm.checked, max: vm.maxChecks, code: vm.exitCode == null ? '—' : vm.exitCode }) }),
-          h(InfoRow, { label: t('run.stopReason'), value: describeStopReason(t, vm.stopReasonRaw, vm.log.stop) || '—' })
+          h(InfoRow, { label: t('run.checked'), value: t('run.checkedExit', {
+            progress: vm.dryProgressUnavailable ? t(vm.roundLabel) : vm.totalProgress ?? vm.roundProgress,
+            code: valueOr(vm.exitCode),
+          }) }),
+          h(InfoRow, { label: t('run.stopReason'), value: vm.running ? '—' : describeStopReason(t, vm.stopReasonRaw, vm.log.stop) || '—' }),
+          vm.runId ? h(InfoRow, { label: t('run.id'), value: vm.runId }) : null,
+          vm.runId ? h(InfoRow, { label: t('run.backendRevision'), value: vm.backendRevision || t('run.revisionMissing') }) : null,
+          vm.runId ? h(InfoRow, { label: t('run.panelRevision'), value: vm.panelRevision || t('run.revisionMissing') }) : null
         )
       );
     }
@@ -1606,7 +1944,7 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'xwm-tcell xwm-time' }, formatDateTime(run.started_at)),
                   h('span', { className: 'xwm-tcell' }, run.mode === 'dry-run' ? t('run.mode.dry') : t('run.mode.execute')),
                   h('span', { className: 'xwm-tcell' }, valueOr(run.rounds_planned)),
-                  h('span', { className: 'xwm-tcell' }, valueOr(run.checked)),
+                  h('span', { className: 'xwm-tcell' }, run.checkedProgress),
                   h('span', { className: 'xwm-tcell' }, valueOr(run.follow_ok) + ' / ' + valueOr(run.like_ok) + ' / ' + valueOr(run.reply_ok)),
                   h('span', { className: 'xwm-tcell' }, valueOr(run.failed)),
                   h('span', { className: 'xwm-tcell' }, h(RunResultLabel, { status: run.status, t })),
@@ -1618,7 +1956,7 @@ window.__ModuleLoader__.load({
     }
 
     function ReplyAuditCard({ vm, t }) {
-      const items = (vm.rows || []).filter((row) => row.replyText);
+      const items = vm.replyAudit || [];
       return h('div', { className: 'xwm-card', style: { marginTop: 14 } },
         h('div', { className: 'xwm-card-head' },
           h('div', { className: 'xwm-card-title' }, t('audit.title'), h('span', { className: 'xwm-card-sub' }, t('audit.subtitle')))
@@ -1634,12 +1972,12 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'xwm-tcell' }, t('audit.col.chars')),
                   h('span', { className: 'xwm-tcell' }, t('audit.col.status'))
                 ),
-                items.map((row, index) => h('div', { key: index, className: 'xwm-trow', style: { gridTemplateColumns: '86px minmax(110px,1fr) minmax(220px,3fr) 52px 60px', cursor: 'default' } },
-                  h('span', { className: 'xwm-tcell xwm-time' }, row.time ? formatClock(row.time) : '—'),
-                  h('span', { className: 'xwm-tcell' }, '@' + row.handle),
-                  h('span', { className: 'xwm-tcell', title: row.replyText }, row.replyText),
-                  h('span', { className: 'xwm-tcell' }, String(Array.from(row.replyText).length)),
-                  h('span', { className: 'xwm-tcell' }, h(ResultLabel, { status: row.result, t }))
+                items.map((item) => h('div', { key: item.id, className: 'xwm-trow', style: { gridTemplateColumns: '86px minmax(110px,1fr) minmax(220px,3fr) 52px 60px', cursor: 'default' } },
+                  h('span', { className: 'xwm-tcell xwm-time' }, item.time ? formatClock(item.time) : '—'),
+                  h('span', { className: 'xwm-tcell' }, '@' + item.handle),
+                  h('span', { className: 'xwm-tcell', title: item.text }, item.text),
+                  h('span', { className: 'xwm-tcell' }, String(Array.from(item.text).length)),
+                  h('span', { className: 'xwm-tcell' }, h(ResultLabel, { status: item.result, t }))
                 ))
               )
         )
@@ -1733,6 +2071,18 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function validateSettings(roundsText, followsText) {
+      const rounds = Number(roundsText);
+      const follows = Number(followsText);
+      if (String(roundsText).trim() === '' || !Number.isInteger(rounds) || rounds < 1 || rounds > 10) {
+        return { settings: null, error: 'settings.invalidRounds' };
+      }
+      if (String(followsText).trim() === '' || !Number.isInteger(follows) || follows < 0 || follows > 500) {
+        return { settings: null, error: 'settings.invalidFollows' };
+      }
+      return { settings: { rounds, maxNewFollows: follows }, error: '' };
+    }
+
     function SettingsForm({ settings, onChange, t }) {
       const [roundsText, setRoundsText] = useState(String(settings.rounds));
       const [followsText, setFollowsText] = useState(String(settings.maxNewFollows));
@@ -1742,29 +2092,22 @@ window.__ModuleLoader__.load({
         setFollowsText(String(settings.maxNewFollows));
       }, [settings.rounds, settings.maxNewFollows]);
       const emit = (roundsValue, followsValue) => {
-        const rounds = Number.parseInt(roundsValue, 10);
-        const follows = Number.parseInt(followsValue, 10);
-        if (Number.isFinite(rounds) && rounds >= 1 && rounds <= 10 &&
-            Number.isFinite(follows) && follows >= 0 && follows <= 100) {
+        const result = validateSettings(roundsValue, followsValue);
+        if (result.settings) {
           setError('');
-          onChange({ rounds, maxNewFollows: follows });
+          onChange(result.settings);
         }
       };
       const commit = () => {
-        const rounds = Number.parseInt(roundsText, 10);
-        const follows = Number.parseInt(followsText, 10);
-        if (!Number.isFinite(rounds) || rounds < 1 || rounds > 10) {
-          setError(t('settings.invalidRounds'));
-          return;
-        }
-        if (!Number.isFinite(follows) || follows < 0 || follows > 100) {
-          setError(t('settings.invalidFollows'));
+        const result = validateSettings(roundsText, followsText);
+        if (!result.settings) {
+          setError(t(result.error));
           return;
         }
         setError('');
-        setRoundsText(String(rounds));
-        setFollowsText(String(follows));
-        onChange({ rounds, maxNewFollows: follows });
+        setRoundsText(String(result.settings.rounds));
+        setFollowsText(String(result.settings.maxNewFollows));
+        onChange(result.settings);
       };
       return h('div', null,
         h('div', { className: 'xwm-settings-grid' },
@@ -1793,7 +2136,7 @@ window.__ModuleLoader__.load({
               className: 'xwm-input',
               type: 'number',
               min: 0,
-              max: 100,
+              max: 500,
               step: 1,
               value: followsText,
               onInput: (event) => {
@@ -1869,11 +2212,11 @@ window.__ModuleLoader__.load({
         const raw = window.localStorage.getItem(SETTINGS_KEY);
         if (!raw) return { rounds: 3, maxNewFollows: 0 };
         const parsed = JSON.parse(raw);
-        const rounds = Number.parseInt(parsed.rounds, 10);
-        const maxNewFollows = Number.parseInt(parsed.maxNewFollows, 10);
+        const rounds = Number(parsed.rounds);
+        const maxNewFollows = Number(parsed.maxNewFollows);
         return {
-          rounds: Number.isFinite(rounds) ? Math.min(10, Math.max(1, rounds)) : 3,
-          maxNewFollows: Number.isFinite(maxNewFollows) ? Math.min(100, Math.max(0, maxNewFollows)) : 0,
+          rounds: Number.isInteger(rounds) ? Math.min(10, Math.max(1, rounds)) : 3,
+          maxNewFollows: Number.isInteger(maxNewFollows) ? Math.min(500, Math.max(0, maxNewFollows)) : 0,
         };
       } catch (err) {
         return { rounds: 3, maxNewFollows: 0 };
@@ -1951,6 +2294,75 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function FollowList({ users, label, t }) {
+      const [open, setOpen] = useState(false);
+      const [visible, setVisible] = useState(50);
+      const nextFocusIndex = useRef(null);
+      const focusNextAccount = useCallback((element) => {
+        if (element && nextFocusIndex.current !== null) {
+          element.focus();
+          nextFocusIndex.current = null;
+        }
+      }, []);
+      const showMore = () => {
+        nextFocusIndex.current = visible;
+        setVisible(visible + 50);
+      };
+      return h('details', { className: 'xwm-follow-list', onToggle: (event) => setOpen(event.currentTarget.open) },
+        h('summary', null, t(label, { count: users.length.toLocaleString() })),
+        open && users.length === 0 ? h('p', { className: 'xwm-follow-note' }, t('follows.empty')) : null,
+        open && users.length > 0 ? h('ul', null, users.slice(0, visible).map(({ id, username, name }, index) =>
+          h('li', { key: id },
+            h('a', {
+              ref: nextFocusIndex.current === index ? focusNextAccount : undefined,
+              href: 'https://x.com/' + encodeURIComponent(username), target: '_blank', rel: 'noopener noreferrer',
+            }, '@' + username),
+            name ? h('span', null, name) : null
+          )
+        )) : null,
+        open && visible < users.length ? h('div', { className: 'xwm-follow-more' },
+          h(Button, { variant: 'secondary', small: true, onClick: showMore }, t('follows.more'))
+        ) : null
+      );
+    }
+
+    function FollowReport({ t }) {
+      const url = new URL(FOLLOW_REPORT_ENDPOINT, document.baseURI).href;
+      const { data, loading } = useOptionalEndpoint(url, 60_000, true);
+      const report = data?.report;
+      const snapshot = report?.snapshot;
+      const failed = report?.attempt?.error;
+      const summary = loading ? t('follows.loading') : !report ? t('follows.unavailable') :
+        !report.account ? t('follows.unconfigured') : snapshot ? t('follows.asOf', {
+          account: snapshot.account, time: formatDateTime(snapshot.asOf),
+        }) : !failed ? t('follows.waiting', { account: report.account }) : null;
+      return h('section', { className: 'xwm-card xwm-follow-report', 'aria-labelledby': 'xwm-follow-title' },
+        h('div', { className: 'xwm-card-head' },
+          h('h2', { id: 'xwm-follow-title', className: 'xwm-card-title' }, t('follows.title')),
+          h('span', { className: 'xwm-card-sub' }, t('follows.schedule'))
+        ),
+        h('div', { className: 'xwm-card-body' },
+          h('div', { role: 'status' },
+            summary ? h('p', { className: 'xwm-follow-note' }, summary) : null,
+            failed ? h('p', { className: 'xwm-follow-note xwm-follow-error' }, t('follows.failed', {
+              time: formatDateTime(report.attempt.at), reason: t('follows.error.' + failed),
+            })) : null
+          ),
+          report && !report.account ? h('details', { className: 'xwm-follow-setup' },
+            h('summary', null, t('follows.setup')),
+            h('p', null, t('follows.setupCommand')),
+            h('code', null, 'node scripts/follow-report.mjs configure YOUR_X_USERNAME'),
+            h('p', null, t('follows.setupToken')),
+            h('p', null, h('a', { href: 'https://console.x.com/', target: '_blank', rel: 'noopener noreferrer' }, t('follows.developerConsole')))
+          ) : null,
+          snapshot ? h('div', { className: 'xwm-follow-lists', key: snapshot.account },
+            h(FollowList, { users: snapshot.following, label: 'follows.following', t }),
+            h(FollowList, { users: snapshot.followers, label: 'follows.followers', t })
+          ) : null
+        )
+      );
+    }
+
     function WorkflowPage({ t, onBack }) {
       const titleRef = useRef(null);
       useEffect(() => { titleRef.current?.focus(); }, []);
@@ -1971,9 +2383,9 @@ window.__ModuleLoader__.load({
       const now = useNow(running);
       const runId = control && control.run_id ? String(control.run_id) : '';
       const actionsUrl = ACTIONS_ENDPOINT + '?limit=100' + (runId ? '&run_id=' + encodeURIComponent(runId) : '');
-      const actionsApi = useOptionalEndpoint(actionsUrl, 15000, statusConnected);
+      const actionsApi = useOptionalEndpoint(actionsUrl, 15000, statusConnected, { parameter: 'before_id', field: 'next_before_id' });
       const runsApi = useOptionalEndpoint(RUNS_ENDPOINT + '?limit=10', OPTIONAL_POLL_MS, statusConnected);
-      const pendingApi = useOptionalEndpoint(PENDING_ENDPOINT + '?limit=100', OPTIONAL_POLL_MS, statusConnected);
+      const pendingApi = useOptionalEndpoint(PENDING_ENDPOINT + '?limit=100', OPTIONAL_POLL_MS, statusConnected, { parameter: 'offset', field: 'next_offset' });
 
       const vm = useMemo(() => buildViewModel({
         statusFeed,
@@ -1996,69 +2408,50 @@ window.__ModuleLoader__.load({
         try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); } catch (err) { /* ignore */ }
       }, []);
 
-      const post = useCallback(async (url, body) => {
+      const postControl = async (url, body, action) => {
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body || {}),
+          body: JSON.stringify(body),
         });
-        let payload = null;
-        try { payload = await res.json(); } catch (err) { payload = null; }
-        return { res, payload };
-      }, []);
+        const payload = await res.json().catch(() => null);
+        const success = res.ok && payload?.ok === true;
+        if (payload?.control) controlApi.adopt(payload.control);
+        if (payload?.control || success) {
+          void controlApi.refresh();
+          void statusFeed.refresh();
+        }
+        if (!success) setActionError(describeControlError(tr, action, payload, res.status));
+        return success;
+      };
+
+      const canStart = controlApi.connected && !running && !pendingAction;
+      const canStop = controlApi.connected && running && !pendingAction;
 
       const start = async (dryRun) => {
-        if (!controlApi.connected || running || pendingAction) return;
+        if (!canStart) return;
         setPendingAction(dryRun ? 'dry' : 'run');
         setActionError('');
         try {
-          const { res, payload } = await post(CONTROL_RUN_ENDPOINT, {
-            rounds: settings.rounds,
-            max_checks: PER_ROUND,
-            max_new_follows: settings.maxNewFollows,
-            dry_run: dryRun,
-          });
-          const message = payload && (payload.message || payload.error);
-          if (res.status === 409 || message === 'already_running') {
-            if (payload && payload.control) controlApi.adopt(payload.control);
-            setActionError(tr('error.alreadyRunning'));
-            return;
-          }
-          if (!res.ok || !payload || payload.ok !== true) {
-            setActionError(tr('error.startFailed', { detail: message || ('HTTP ' + res.status) }));
-            return;
-          }
-          if (payload.control) controlApi.adopt(payload.control);
-          await controlApi.refresh();
-          setToast(dryRun ? tr('toast.dryStarted') : tr('toast.started'));
-        } catch (err) {
-          setActionError(tr('error.controlUnavailable'));
+          const started = await postControl(CONTROL_RUN_ENDPOINT, await buildRunRequest(settings, dryRun), 'run');
+          if (started) setToast(dryRun ? tr('toast.dryStarted') : tr('toast.started'));
+        } catch {
+          setActionError('error.controlRequest');
+          void controlApi.refresh();
         } finally {
           setPendingAction('');
         }
       };
 
       const stop = async () => {
-        if (!controlApi.connected || !running || pendingAction) return;
+        if (!canStop) return;
         setPendingAction('stop');
         setActionError('');
         try {
-          const { res, payload } = await post(CONTROL_STOP_ENDPOINT, {});
-          const message = payload && (payload.message || payload.error);
-          if (res.status === 409 || message === 'not_running') {
-            if (payload && payload.control) controlApi.adopt(payload.control);
-            setActionError(tr('error.notRunning'));
-            return;
-          }
-          if (!res.ok || !payload || payload.ok !== true) {
-            setActionError(tr('error.stopFailed', { detail: message || ('HTTP ' + res.status) }));
-            return;
-          }
-          if (payload.control) controlApi.adopt(payload.control);
-          await controlApi.refresh();
-          setToast(tr('toast.stopped'));
-        } catch (err) {
-          setActionError(tr('error.controlUnavailable'));
+          if (await postControl(CONTROL_STOP_ENDPOINT, {}, 'stop')) setToast(tr('toast.stopped'));
+        } catch {
+          setActionError('error.controlRequest');
+          void controlApi.refresh();
         } finally {
           setPendingAction('');
         }
@@ -2085,20 +2478,18 @@ window.__ModuleLoader__.load({
         }
       };
 
-      const runningNow = running || vm.status === 'running';
-      const canStart = controlApi.connected && !runningNow && !pendingAction;
-      const canStop = controlApi.connected && runningNow && !pendingAction;
       const account = vm.account;
+      const actionErrorText = actionError === 'error.controlRequest'
+        ? tr(controlApi.connected ? actionError : 'error.controlUnavailable')
+        : actionError;
 
       let subtitle = tr('header.noRun');
       if (vm.status === 'disconnected') {
         subtitle = tr('header.controlDown');
       } else if (vm.status === 'running') {
-        subtitle = tr('header.runningLine', {
+        subtitle = tr(vm.dryProgressUnavailable ? 'header.roundLine' : 'header.runningLine', {
           index: vm.roundIndex == null ? '—' : vm.roundIndex,
           total: vm.roundsPlanned == null ? '—' : vm.roundsPlanned,
-          checked: vm.checked,
-          max: vm.maxChecks,
           elapsed: formatDuration(vm.elapsed),
           eta: vm.eta == null ? tr('header.etaPending') : tr('header.eta', { duration: formatDuration(vm.eta) }),
         });
@@ -2112,8 +2503,6 @@ window.__ModuleLoader__.load({
         subtitle = tr('header.roundLine', {
           index: vm.roundIndex,
           total: vm.roundsPlanned == null ? '—' : vm.roundsPlanned,
-          checked: vm.checked,
-          max: vm.maxChecks,
           elapsed: formatDuration(vm.elapsed),
         });
         const reason = describeStopReason(tr, vm.stopReasonRaw, vm.log.stop);
@@ -2131,7 +2520,7 @@ window.__ModuleLoader__.load({
       const meta = statusFeed.loading
         ? tr('page.loading')
         : statusFeed.data
-          ? (vm.dataAge != null ? tr('page.updatedAge', { time: formatClock(vm.dataUpdatedAt) || '—', age: vm.dataAge }) : tr('page.updated', { time: formatClock(vm.dataUpdatedAt) || '—' }))
+          ? (vm.dataAge != null ? tr('page.updatedAge', { time: formatClock(vm.dataUpdatedAt) || '—', age: formatAge(vm.dataAge, tr) }) : tr('page.updated', { time: formatClock(vm.dataUpdatedAt) || '—' }))
           : tr('page.offline');
 
       return h('div', { className: 'xwm-page' },
@@ -2143,7 +2532,7 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'xwm-pill-dot', style: { width: 9, height: 9, background: statusColor(vm.status) } }),
                 h('h1', { ref: titleRef, tabIndex: -1, className: 'xwm-title' }, tr('page.title')),
                 account ? h('span', { className: 'xwm-account' }, '@' + account) : null,
-                h(StatusPill, { status: vm.status, t: tr })
+                h(StatusPill, { status: vm.status, failures: vm.counts.failed, t: tr })
               ),
               h('div', { className: 'xwm-subtitle' }, subtitle),
               h('div', { className: 'xwm-meta' },
@@ -2166,7 +2555,7 @@ window.__ModuleLoader__.load({
         ),
         h('div', { className: 'xwm-scroll' },
           h('div', { className: 'xwm-content' },
-            actionError ? h('div', { className: 'xwm-banner', role: 'alert' }, h('span', null, actionError)) : null,
+            actionErrorText ? h('div', { className: 'xwm-banner', role: 'alert' }, h('span', null, actionErrorText)) : null,
             h('div', { className: 'xwm-status-wrap' },
               h(ProgressPanel, { vm, t: tr })
             ),
@@ -2184,7 +2573,8 @@ window.__ModuleLoader__.load({
             h(ReplyAuditCard, { vm, t: tr }),
             h(Section, { t: tr, title: tr('logs.title'), subtitle: tr('logs.subtitle'), defaultOpen: false },
               h(LogPanel, { vm, t: tr })
-            )
+            ),
+            h(FollowReport, { t: tr })
           )
         ),
         settingsOpener ? h(SettingsDialog, { settings, onChange: saveSettings, onClose: closeSettings, opener: settingsOpener, t: tr }) : null,
