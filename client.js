@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
     const FOLLOW_REPORT_ENDPOINT = 'api/x-workflow-monitor/follow-report';
     const PER_ROUND = 30;
     const CONTROL_POLL_MS = 2000;
-    const STATUS_POLL_MS = 5000;
+    const STATUS_POLL_MS = 10000;
     const OPTIONAL_POLL_MS = 30000;
     const DEFAULT_TABLE_ROWS = 10;
 
