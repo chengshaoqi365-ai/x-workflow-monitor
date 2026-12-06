@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 - 2026-12-06
 
 - Add an X follow report to the bottom of the dashboard. A separate macOS job reads both lists on Mondays at 09:00 and keeps the last complete report if an update fails.
 - Warn on completed runs with failed actions instead of presenting an unconditional green success.
